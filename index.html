@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Job Market Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #0d1117; color: #e6edf3; }
+    header { background: #161b22; padding: 20px 40px; border-bottom: 1px solid #30363d; }
+    header h1 { font-size: 22px; font-weight: 600; color: #58a6ff; }
+    header p { font-size: 14px; color: #8b949e; margin-top: 4px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; padding: 30px 40px 0; }
+    .stat-card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 20px; text-align: center; }
+    .stat-card .number { font-size: 36px; font-weight: 700; color: #58a6ff; }
+    .stat-card .label { font-size: 13px; color: #8b949e; margin-top: 4px; }
+    .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 20px; padding: 24px 40px; }
+    .chart-card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 24px; }
+    .chart-card h2 { font-size: 15px; font-weight: 500; color: #e6edf3; margin-bottom: 16px; }
+    .jobs-table { margin: 0 40px 40px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; overflow: hidden; }
+    .jobs-table h2 { font-size: 15px; font-weight: 500; padding: 20px 24px; border-bottom: 1px solid #30363d; }
+    table { width: 100%; border-collapse: collapse; }
+    th { background: #0d1117; padding: 10px 16px; text-align: left; font-size: 12px; color: #8b949e; text-transform: uppercase; letter-spacing: 0.5px; }
+    td { padding: 12px 16px; font-size: 13px; border-top: 1px solid #21262d; }
+    td a { color: #58a6ff; text-decoration: none; }
+    td a:hover { text-decoration: underline; }
+    .tag { display: inline-block; background: #1f3044; color: #58a6ff; border-radius: 4px; padding: 2px 8px; font-size: 11px; margin: 2px; }
+    .no-data { text-align: center; padding: 60px; color: #8b949e; }
+    .no-data p { margin-top: 8px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Job Market Dashboard</h1>
+    <p>Live insights from remote Python job listings</p>
+  </header>
+
+  <div class="stats">
+    <div class="stat-card"><div class="number" id="total">—</div><div class="label">Total Jobs</div></div>
+    <div class="stat-card"><div class="number" id="companies">—</div><div class="label">Companies</div></div>
+    <div class="stat-card"><div class="number" id="keywords">—</div><div class="label">Keywords Tracked</div></div>
+  </div>
+
+  <div class="charts">
+    <div class="chart-card">
+      <h2>Jobs by keyword</h2>
+      <canvas id="keywordChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h2>Top hiring companies</h2>
+      <canvas id="companyChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h2>Most in-demand skills</h2>
+      <canvas id="tagsChart"></canvas>
+    </div>
+    <div class="chart-card">
+      <h2>Listings over time</h2>
+      <canvas id="dateChart"></canvas>
+    </div>
+  </div>
+
+  <div class="jobs-table">
+    <h2>Latest listings</h2>
+    <div id="table-container"></div>
+  </div>
+
+  <script>
+    const colors = ['#58a6ff','#3fb950','#f78166','#d2a8ff','#ffa657','#79c0ff','#56d364','#ff7b72','#bc8cff'];
+
+    fetch('/api/stats')
+      .then(r => r.json())
+      .then(data => {
+        if (data.total === 0) {
+          document.querySelector('.stats').innerHTML = '<div class="no-data"><strong>No data yet</strong><p>Run the job scraper first, then copy jobs.json into this folder.</p></div>';
+          return;
+        }
+
+        document.getElementById('total').textContent = data.total;
+        document.getElementById('companies').textContent = Object.keys(data.top_companies).length;
+        document.getElementById('keywords').textContent = Object.keys(data.by_keyword).length;
+
+        new Chart(document.getElementById('keywordChart'), {
+          type: 'doughnut',
+          data: { labels: Object.keys(data.by_keyword), datasets: [{ data: Object.values(data.by_keyword), backgroundColor: colors }] },
+          options: { plugins: { legend: { labels: { color: '#e6edf3' } } } }
+        });
+
+        new Chart(document.getElementById('companyChart'), {
+          type: 'bar',
+          data: { labels: Object.keys(data.top_companies), datasets: [{ data: Object.values(data.top_companies), backgroundColor: '#58a6ff' }] },
+          options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#8b949e' }, grid: { color: '#21262d' } }, y: { ticks: { color: '#e6edf3' }, grid: { color: '#21262d' } } } }
+        });
+
+        new Chart(document.getElementById('tagsChart'), {
+          type: 'bar',
+          data: { labels: Object.keys(data.top_tags), datasets: [{ data: Object.values(data.top_tags), backgroundColor: '#3fb950' }] },
+          options: { indexAxis: 'y', plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#8b949e' }, grid: { color: '#21262d' } }, y: { ticks: { color: '#e6edf3' }, grid: { color: '#21262d' } } } }
+        });
+
+        new Chart(document.getElementById('dateChart'), {
+          type: 'line',
+          data: { labels: Object.keys(data.by_date), datasets: [{ data: Object.values(data.by_date), borderColor: '#d2a8ff', backgroundColor: 'rgba(210,168,255,0.1)', fill: true, tension: 0.3 }] },
+          options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#8b949e' }, grid: { color: '#21262d' } }, y: { ticks: { color: '#8b949e' }, grid: { color: '#21262d' } } } }
+        });
+
+        const rows = data.jobs.map(j => `
+          <tr>
+            <td>${j.title}</td>
+            <td>${j.company}</td>
+            <td>${j.location}</td>
+            <td>${j.tags ? j.tags.split(',').slice(0,3).map(t => `<span class="tag">${t.trim()}</span>`).join('') : ''}</td>
+            <td>${j.date_posted}</td>
+            <td><a href="${j.link}" target="_blank">View →</a></td>
+          </tr>`).join('');
+
+        document.getElementById('table-container').innerHTML = `
+          <table>
+            <thead><tr><th>Title</th><th>Company</th><th>Location</th><th>Skills</th><th>Date</th><th>Link</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>`;
+      });
+  </script>
+</body>
+</html>
